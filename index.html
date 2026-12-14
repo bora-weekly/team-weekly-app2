@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV팀 주간 업무 현황</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#1f3a5f;--navy-d:#16294a;--line:#d5dbe5;--bg:#f4f6fa;--txt:#1d2433;--mut:#6b7686;--red:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Malgun Gothic","맑은 고딕",Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+header{background:var(--navy);color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:18px;font-weight:700}
+header span{font-size:12px;opacity:.75}
+main{max-width:1280px;margin:20px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:15px;color:var(--navy);border-left:4px solid var(--navy);padding-left:8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid .full{grid-column:1/-1}.grid .span2{grid-column:span 2}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px;font-weight:600}
+input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid #9db4d8;border-color:var(--navy)}
+textarea{resize:vertical;min-height:90px}
+.calwrap{position:relative}
+.cal{position:absolute;z-index:20;top:100%;left:0;margin-top:4px;width:280px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px #0003;padding:10px}
+.cal[hidden]{display:none}
+.calhd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;color:var(--navy)}
+.calhd button{padding:2px 10px;background:#fff;color:var(--navy)}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.calg b{font-size:12px;color:var(--mut);padding:4px 0}
+.calg b:nth-child(2){color:var(--navy)}
+.calg span,.calg button{padding:6px 0;border-radius:4px;font-size:13px}
+.calg span{color:#c3c9d4;cursor:not-allowed}
+.calg button{background:#eef2f8;color:var(--navy);border:1px solid #c9d5e8;font-weight:700}
+.calg button:hover{background:var(--navy);color:#fff}
+.calg button.sel{background:var(--navy);color:#fff}
+.hint{font-size:12px;color:var(--navy);margin-top:4px;font-weight:600}
+button{font:inherit;cursor:pointer;border-radius:4px;padding:7px 16px;border:1px solid var(--navy);background:var(--navy);color:#fff}
+button:hover{background:var(--navy-d)}
+button.sec{background:#fff;color:var(--navy)}button.sec:hover{background:#eef2f8}
+button.sm{padding:3px 9px;font-size:12px}
+button.del{background:#fff;color:var(--red);border-color:var(--red)}button.del:hover{background:#fdeeee}
+.actions{display:flex;gap:8px;margin-top:12px}
+.bar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.bar>div{min-width:190px}.bar .sp{flex:1}
+.title{font-size:17px;font-weight:700;color:var(--navy);margin:4px 0 10px}
+table{width:100%;border-collapse:collapse;background:#fff}
+th{background:var(--navy);color:#fff;padding:8px;border:1px solid #fff2;font-size:13px}
+td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+td.cat,td.biz{text-align:center;font-weight:700;background:#f7f9fc;vertical-align:middle;white-space:normal}
+td.nb{font-size:13px;color:#39465c}
+td.ctl{text-align:center;white-space:nowrap;vertical-align:middle;padding:8px 6px}
+td.ctl button{display:block;width:100%;margin:4px 0}
+td.who{text-align:center;vertical-align:middle;color:var(--mut);font-size:12px;white-space:normal}
+.empty{text-align:center;color:var(--mut);padding:36px}
+tr.editing td{background:#fff9e0}
+.cnt{font-size:12px;color:var(--mut)}
+.mcat{display:none}
+@media(max-width:800px){.grid{grid-template-columns:1fr 1fr}.grid>*{grid-column:auto !important}.grid .full,.grid .span2,.grid>div:has(#fMain){grid-column:1/-1 !important}}
+/* ---- 모바일: 1열 폼 + 카드형 목록 ---- */
+@media(max-width:700px){
+  header{padding:12px 14px}header h1{font-size:16px}header span{font-size:11px}
+  main{margin:12px auto;padding:0 10px}
+  .card{padding:12px}
+  .grid{grid-template-columns:1fr;gap:10px}
+  .grid>*,.grid .full,.grid .span2,.grid>div:has(#fMain){grid-column:1 !important}
+  input,select,textarea{font-size:16px;padding:9px 10px}
+  textarea{min-height:110px}
+  .cal{width:min(300px,calc(100vw - 52px))}
+  .calg span,.calg button{padding:9px 0}
+  .actions button{flex:1;padding:11px}
+  .bar{gap:10px}.bar>div{min-width:0;flex:1 1 100%}.bar .sp{display:none}
+  #btnCsv{width:100%;padding:11px}
+  .title{font-size:15px}
+  table,tbody{display:block;width:100%}
+  thead{display:none}
+  tr{display:block;border:1px solid var(--line);border-radius:8px;margin-bottom:10px;overflow:hidden;background:#fff}
+  td{display:block;border:0;border-bottom:1px solid #edf0f5;padding:9px 12px}
+  td.cat{display:none}
+  td.biz{background:#eef2f8;color:var(--navy);text-align:left;font-size:15px;border-bottom:1px solid var(--line)}
+  .mcat{display:block;font-size:11px;font-weight:600;color:var(--mut);margin-bottom:2px}
+  td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:700;color:var(--mut);margin-bottom:3px}
+  td.nb:empty,td.who:empty{display:none}
+  td.nb{background:#fafbfd}
+  td.who{text-align:left;font-size:12px}
+  td.ctl{display:flex;gap:8px;border-bottom:0;background:#fafbfd}
+  td.ctl button{flex:1;width:auto;margin:0;padding:9px 0;font-size:13px}
+  td.empty{border:0}
+}
+</style>
+</head>
+<body>
+<header><h1>▣ CSV팀 주간 업무 현황</h1><span id="status"></span></header>
+<main>
+<section class="card">
+  <h2 id="formTitle">업무 등록</h2>
+  <div class="grid">
+    <div><label>기준 날짜 (월요일만 선택)</label>
+      <div class="calwrap"><input id="fDate" readonly style="cursor:pointer;background:#fff url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%231f3a5f%22 stroke-width=%222%22><rect x=%223%22 y=%225%22 width=%2218%22 height=%2216%22 rx=%222%22/><path d=%22M3 10h18M8 3v4M16 3v4%22/></svg>') no-repeat right 9px center">
+        <div class="cal" id="cal" hidden></div></div>
+      <div class="hint" id="fLabel"></div></div>
+    <div><label>작성자</label><input id="fAuthor" placeholder="팀원 이름" list="authorList"><datalist id="authorList"></datalist></div>
+    <div style="grid-column:1"><label>구분</label><select id="fCat"></select></div>
+    <div><label>업무</label><input id="fBiz" placeholder="예: 자이언츠"></div>
+    <div style="grid-column:1/4"><label>주요 내용</label><textarea id="fMain" style="min-height:120px;height:120px" placeholder="* 항목&#10;  - 세부 내용"></textarea></div>
+    <div><label>비고</label><textarea id="fNote" style="min-height:120px;height:120px"></textarea></div>
+  </div>
+  <div class="actions"><button id="btnSave">등록</button><button class="sec" id="btnCancel" style="display:none">수정 취소</button></div>
+</section>
+
+<section class="card" id="cloudBanner" hidden style="border-color:#e0b64a;background:#fffaf0">
+  <b>클라우드 DB가 비어 있습니다.</b> 처음 한 번만 데이터를 올려 주세요.
+  <div class="actions"><button class="sec" id="btnUpLocal">이 브라우저의 기존 데이터 올리기</button><button class="sec" id="btnUpSample">샘플 데이터 올리기</button></div>
+</section>
+
+<section class="card">
+  <div class="bar">
+    <div><label>기준 날짜(주차)</label><select id="qWeek"></select></div>
+    <div><label>구분</label><select id="qCat"></select></div>
+    <div><label>팀원 이름</label><select id="qAuthor"></select></div>
+    <div class="sp"></div>
+    <button id="btnCsv">엑셀(CSV) 다운로드</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="title" id="tblTitle"></div>
+  <div class="cnt" id="cnt" style="margin-bottom:6px"></div>
+  <table>
+    <thead><tr><th style="width:96px">구분</th><th style="width:96px">업무</th><th>주요 내용</th><th style="width:20%">비고</th><th style="width:72px">작성자</th><th style="width:66px">관리</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</section>
+</main>
+
+<script>
+const KEY='weeklyReport.v2',AUTHOR_KEY='weeklyReport.author',SEED2='weeklyReport.seed2';
+const CATS=['사회공헌','스포츠문화마케팅','국회','경제단체','글로벌','동반성장','기타'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const w=x.getDay();x.setDate(x.getDate()-(w===0?6:w-1));return x}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+function label(ws){const s=parse(ws),e=addDays(s,4);return `${s.getMonth()+1}/${s.getDate()}일~${e.getMonth()+1}/${e.getDate()}일`}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// ===== 클라우드(Supabase) 설정 =====
+// 아래 두 값을 채우면 여러 명이 실시간으로 공유하는 클라우드 모드, 비워두면 기존처럼 이 브라우저에만 저장합니다.
+const SUPABASE_URL='https://zpxqarcuhtkiptbmuxje.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_qUk3H5b8B-nfNso-FdBGJg_irP0kt_i';
+const CLOUD=!!(SUPABASE_URL&&SUPABASE_ANON_KEY&&window.supabase);
+const sb=CLOUD?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+let data=CLOUD?[]:load(),editId=null;
+
+function sample(){
+  const thisW=iso(monday(new Date())),lastW=iso(addDays(monday(new Date()),-7));
+  const A='홍길동',B='김철수';
+  const r=(w,c,b,m,n,a)=>({id:uid(),week:w,author:a,cat:c,biz:b,main:m,note:n});
+  return [
+  r(lastW,'사회공헌','mom편한',
+`* 「mom편한 꿈다락」 AI 교육 입찰 마감 및 경쟁 PT
+  - 일정 : [12/7일(월)] 나라장터 입찰 마감 → [12/10일(목)] 수행업체 경쟁 PT (10시, @ 구세군 본부)
+  - 참여 : 총 5명, 롯데지주 1명(이청산 프로), 구세군 2명, 아동교육 전문가 2명
+  - 교육내용: AI 윤리교육, 영상 및 음악제작 → 꿈다락 및 지역사회 홍보영상 제작 예정(오픈식 時 공개)`,
+`* 시공업체 : 생활건축 ('24년~)
+* '26년 사업계획
+  - 예산 : 5억원(사랑의열매 지정기탁금)
+  - 신규 3개소(전주, 횡성, 영암) 오픈예정`,A),
+  r(lastW,'사회공헌','청춘책방',
+`* 「희망 2027 나눔캠페인」 성금전달식 참석
+  - 일정 및 장소 : 12/7일(월), 10:30~11:00, 사랑의열매회관
+  - 참석 : [사회복지공동모금회] 윤여준 회장, 진석범 사무총장, [지주] 커뮤니케이션실장, CSV팀장
+  - 내용 : 롯데그룹 연말성금 70억원 기탁에 대한 감사인사 및 세레모니`,
+`* 캠페인 참여 경과
+  '99년부터 시작, '22년 1천억 돌파
+  '27년 70억 포함, 누적 1,328억 기탁`,A),
+  r(lastW,'스포츠문화마케팅','자이언츠',
+`* 1만 포기 김장 담그기 행사
+  - 일정 : 12/8일(화) 10:00~, 사직구장
+  - 참여 선수 : 전준우/현도훈/한동희/김진욱/장두성
+  - 실장님 출장 일정 : 수서 6:00 → 부산 8:30, 부산 15:28 → 수서 17:53
+
+* 2026 KBO 골든글러브 : 12/8일(화) 17:00, 롯데호텔 월드 크리스탈볼룸`,'',B),
+  r(lastW,'스포츠문화마케팅','골프',
+`* 김효주 계약 연장 협상 중 (12월 2주차 계약 체결 목표)
+  - 최초 계획 (3년, 계약금 年 12억원) 대비 계약조건 절감 협상 中
+    ※ '27년 11억, '28~'29년 성적에 따른 계약금 증액 제안/ 선수측 5년 장기계약 희망`,
+`* 기존 계약 : '25~'26년 / 年 8억원
+* 서교림 계약완료(12/4일)`,B),
+  r(lastW,'스포츠문화마케팅','문화재단',
+`* 뮤지엄 들라크루아 전시 연계 그룹사 판매 제안
+  - 티켓 + 굿즈 상품 구성 → 그룹사별 연말 파트너사/임직원 대상 판매 제안 예정`,
+`* 전시기간 : 12/4일(금)~'27.3/7일(일)`,B),
+  r(lastW,'국회','정치권 동향',
+`* 개각 관련 인사청문회
+  - 12/10일(목) : 한준호 (행정안전부 장관), 임웅순 (외교부 장관)
+  - 12/11일(금) : 강유정 (문화체육관광부 장관), 강금실 (국가정보원장)
+  - 12/14일(월) : 홍익표 (통일부 장관)`,'',A),
+  r(lastW,'국회','네트워킹',
+`* 진행 경과
+  - 주요 상임위(정무위·산자위·기노위·국토위), 주요 의원 등 네트워킹 추진 중`,'',A),
+  r(lastW,'국회','그룹 관련 입법 대응',
+`* 상속증여세법 (주가누르기방지법)
+  - 진행 경과 : 11/30일(월) 재경위 통과 → 12/2일(수) 본회의 통과 → '28년 1/1일 시행
+  - 주요 내용 : PBR 0.8배 미만 상장기업 → 순자산가치 기준 평가 (하한 80%)
+    ※ 예외 요건 : ①업종별 PBR 상위 50% 이상, ②배당 확대, 자사주 소각 등 밸류업 노력을 한 기업,
+                  ③경영난, 조세 회피 목적이 없음을 국세청 심의를 통해 입증한 경우
+  - 대응 : '예외 요건' 관련 세부 대통령령(재경부 시행령) 마련 시 그룹 및 경제계 의견 반영되도록 노력
+
+* 공정거래법 (지주사의 상장자회사 의무지분율 강화)
+  - 상임위 법안소위 미상정(지속 모니터링)`,'',A),
+  r(lastW,'경제단체','중견련',
+`* 제3차 기업성장포럼
+  - 목적 : 기업 규모별 차등규제·지원 불균형 해소
+  - 일정 : 12/9일(수) 14:00~16:20, @ 상장회사회관 지하1층 대강당
+  - 참석 : 지주 커뮤니케이션실장`,
+`* 제1차, 제2차 기업성장포럼
+  ▶ 지주 커뮤니케이션실장 참석
+  - 제1차(대한상의 주관) : '25.9/4일
+  - 제2차(한경협 주관) : '25.11/20일`,B),
+  r(lastW,'경제단체','대한상의',
+`* 국회 경제대도약위원회 실무 회의
+  - 개요 : '25. 9월 출범 이후 각 기업 건의사항 추진 경과 브리핑
+  - 일정 : 12/10일(목) 16:00~18:00, @ 대한상의 지하2층 소회의실
+  - 참석 : 경제단체, 국회 담당 실무자`,
+`* 그룹 제출 안건
+ : 관광특구 內 대형마트 의무 휴업 제외
+ : 마트, 총 5개 점포 해당
+  ※ 서울(잠실2), 부산(광복),
+     전남(목포), 제주(제주)`,B),
+  r(lastW,'글로벌','카자흐스탄',
+`* 주한카자흐스탄대사 면담 요청
+ - 목적 : 9월 중앙아 5개국 대통령 방한 時 카자흐스탄 대통령 개별 면담 관련 Follow-up 미팅
+         ① 호텔, 알마티 호텔 건축 및 신도시 개발 사업 참여 가능성
+         ② LGL, 알마티 진출 時 카자흐스탄 정부 지원 필요사항
+         ③ 카자흐스탄 대통령 주재 해외투자위원회 설명
+ - 일정 : 12월 말 (협의 중)
+ - 참석자 : 지주 경영혁신실장 (김영혁 전무)`,
+`* 주한우즈벡대사 Follow-up 미팅
+  ① 호텔, 타슈켄트 內 신규 호텔 운영
+  ② LEM, 동박 비즈니스 관련 논의
+  - '26. 10/30일, @주한우즈벡대사관
+  - 지주 경영혁신실장 참석
+    (황민재 부사장)`,A),
+  r(lastW,'동반성장','농어촌상생',
+`* 농어촌 상생프로그램 '런투게더' 3·4회차 공개
+  - 일정 : 12/11일(금) 11:00~12:10 (OTT 채널 : Wavve)   ※ 이후 공개 일정 : 12/18일(금) 11:00 5~8회차
+  - 출연진 : 차태현·장혁(고정), 김하늘(게스트)
+  - 내용 : 포천 지역 명소(주상절리길) 및 특산물 연계 러닝코스(미쿠라지련) 개발
+    ※ 1·2회차 방송 결과(12/4) : '오늘의 Top 20' 2위`,'',B),
+  r(lastW,'동반성장','거래만족도 사전조사',
+`* 협력사 거래만족도 사전조사 진행
+  - 선정업체 : 나이스디앤알(전년 진행)
+  - 비용 : 약 25백만원(전년 23백만원)
+  - 일정 : 계약서 법무검토(~12월3주차) → 거래만족도 사전조사(~'27.1월초) → 결과분석(~'27.1월말)
+           → 계열사 결과 공유 및 개선계획 수립('27.2월말)`,'',B),
+
+  r(thisW,'사회공헌','그냥드림',
+`* 「그냥드림」 성과공유회 참석
+  - 일시 및 장소 : 12/14일(월) 14:00~15:30, @대전 ICC 호텔
+  - 참석 : [정부] 보건복지부(차관) [기업] 지주(구혜람 프로), 국민건강보험공단(이사급), 서민금융진흥원(이사급) 外
+  - 내용 : 차담회(복지부 차관 및 일부 기업), 기부기업 감사패 전달식, 그냥드림 사업 성과 및 현황 공유 등`,
+`* 그냥드림 ('25.12월~)
+- 보건복지부 추진
+- 조건없는 먹거리·생필품 지원 사업
+- 롯데지주 3억 출연 (기탁금, '26.3월)`,A),
+  r(thisW,'글로벌','글로벌 청소년 환경캠프',
+`* 「한국-베트남 청소년 환경캠프」
+  - 일정 : 12/20일(일) ~ 23일(수) 3박4일 @ 베트남 하노이, 닌빈 일대
+  - 참석 : 양국 청소년 50명(국내 30명, 베트남 20명), 지주 박수일 프로, 수행기관 8명
+  - 주요활동 : 꾹프엉 · 쑤언투이 국립공원 內 환경교육 및 봉사활동 실시, 청소년 환경포럼 개최`,
+`* 사업비 : 1.5억(사랑의 열매 기탁금)
+  수행기관 : (사)시화호지속가능파트너십`,A),
+  r(thisW,'스포츠문화마케팅','자이언츠',
+`* 신인선수 롯데인재개발원 교육 입소 : 12/17일(목)~18일(금)
+  - 참가자 : 신인드래프트 11명, 육성 5명 (총 16명)
+  - 프로그램 : 롯데 그룹 소개 및 핵심가치 이해, 스포츠 심리교육 등
+
+* 선수 개인 해외 훈련 및 아카데미 참가
+  - 박세웅 美 트레드 (12/4일(금)~1월)
+  - 정우준 日 넥스트베이스 (12/13일(일)~12/27일(일))
+  - 나균안/구승민/현도훈 日 네오랩 (12/16일(수)~21일(월))`,'',B),
+  r(thisW,'스포츠문화마케팅','골프',
+`* 황유민 프로 「골프존 차이나 오픈」 참가 (스크린 골프 대회)
+  - 일정 / 장소 : 2026년 12월 17일(목) ~ 20일(일) / 골프존 중국 청두 시티골프장
+  - 총 상금 : 2천만 위안 (한화 약 40억 8백만원)
+    ※ 골프존 초청선수로 참가 (항공/숙박 제공 별도 초청금 없음)`,
+`* 기타 초청 선수
+  - 안성재, 장유빈, 최나연, 이동은 등
+    국내 인기 선수 대거 참가`,B)
+  ];
+}
+// 이번주(12/14~18) 추가 샘플 — 이미 저장된 데이터가 있어도 1회만 덧붙임(기존 입력은 보존)
+function sample2(){
+  const thisW=iso(monday(new Date()));
+  const A='홍길동',B='김철수';
+  const r=(c,b,m,n,a)=>({id:uid(),week:thisW,author:a,cat:c,biz:b,main:m,note:n});
+  return [
+  r('국회','정치권 동향',
+`* 조희대 대법원장 탄핵
+ - 12/10일(목) 탄핵안 가결 (169명 찬성 / 재석 180명) → 탄핵의결서 헌법재판소 송달 → 19:07 즉시 직무 정지
+  ※ 헌법재판소 접수 後 180일 내 선고 (훈시 규정)
+
+* 개각 관련 인사청문회
+ - 12/14일(월) : 홍익표 (통일부 장관)`,'',A),
+  r('국회','네트워킹',
+`* 진행 경과
+ - 10/15일(화) 14:00 정무위 간사 (국)서일준 의원 면담
+ - 10/17일(목) 11:30 (국)박성훈 의원 / 14:30 산자위 간사 (민)장철민 의원 면담
+ - 12/19일(토)~20일(일) (민)보좌진 6명 @부여
+  ※ 주요 상임위(정무위·산자위·기노위·국토위), 주요 의원 등 네트워킹 추진 중`,'',A),
+  r('국회','그룹 관련 입법 대응',
+`* 주요 법안 관련 한경협 미팅
+ - 일정 : 12/16일(수) 예정
+ - 참석자 : (지주) 김영광 프로, 문진수 프로 (한경협) 진용한 실장 外
+ - 주요 내용 : 주가누르기방지법, 관광특구규제 완화 관련 동향 등`,'',A),
+  r('경제단체','대한상의',
+`* 12월 경영협의회
+ - 일정 : 12/22일(화) 07:20~09:00, @ 대한상의 1층 EC룸
+ - 강연 : 산업정책방향 (산업부 박동일 차관)
+ - 참석 : 지주 커뮤니케이션실장
+
+* 2027 경제계 신년인사회 (국무총리 주관 예상)
+ - 개요 : 경제계가 정부, 국회 등 주요 인사 초청하여 덕담을 나누고 새해 정진을 다짐하는 자리
+ - 일정 : '27.1/4일(월) 17:00~18:00, @ 대한상의 지하2층 국제회의장
+ - 규모 : 총 500여명 (정부, 국회, 주요기업, 경제단체, 언론 등)
+ - 초청 : 지주 대표이사`,
+`* 2026 신년인사회(국무총리 주관)
+ - '26.1/2일(금) 16:40~18:00
+ - 대한상의 지하2층 국제회의장
+ - 지주 커뮤니케이션실장 참석`,B),
+  r('동반성장','농어촌상생',
+`* 농어촌 상생프로그램 '런투게더' 5~8회차 공개
+ - 일정 : 12/18일(금) 11:00~12:10 (OTT 채널 : Wavve)
+ - 출연진 : 차태현·장혁(고정), 미미·서범준·조정석(게스트)
+ - 내용 : (5·6회) 경북 의성 명소 및 특산물 연계 러닝코스(마늘빵런) 개발
+          (7·8회) 강원 인제 명소 및 특산물 연계 러닝코스(황태런) 개발`,
+`* 웨이브, 1·2회 누적시청데이터 집계중
+  ※ 공개당일, '예능 Top 20' 내 2위`,B),
+  r('동반성장','동행콘서트',
+`* 2027 롯데 행복나눔 동행콘서트 개최 검토
+ - 참여 계열사 확대 : 기존 12개사 + 칠성
+ - 일정 : [1안] 3/19일(금), [2안] 5/20일(목)  ※ 그 외 KBS 선호일정 협의
+ - 방송 연계 검토 : 재단(콘서트홀)측, KBS 열린음악회에 제안서 전달
+                   → KBS측, 1월초까지 제안서 검토 및 편성 가능여부 회신 예정`,
+`* 제안내용
+ [방송 분리] 세레머니 / 콘서트
+ [객석] 협력사 초청석 외 300석
+       일반관객·지역주민 배정
+ [권한] KBS : 편성·연출
+       롯데 : 장소·비용후원·현장운영`,B)
+  ];
+}
+function load(){
+  const s=localStorage.getItem(KEY);
+  if(s){
+    let d;
+    try{d=JSON.parse(s)}catch(e){
+      // 저장본이 손상된 경우: 덮어쓰지 않고 백업만 남기고 빈 상태로 시작
+      localStorage.setItem(KEY+'.backup',s);return [];
+    }
+    if(!localStorage.getItem(SEED2)){d.push(...sample2());localStorage.setItem(KEY,JSON.stringify(d));localStorage.setItem(SEED2,'1')}
+    return d;
+  }
+  const d=sample().concat(sample2());
+  localStorage.setItem(KEY,JSON.stringify(d));localStorage.setItem(SEED2,'1');return d;
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+
+// ---- form
+function resetForm(keep){
+  editId=null;
+  $('fAuthor').value=localStorage.getItem(AUTHOR_KEY)||'';
+  $('fCat').value=CATS[0];$('fBiz').value='';$('fMain').value='';$('fNote').value='';
+  if(!keep){$('fDate').value=iso(addDays(monday(new Date()),7))}
+  $('btnSave').textContent='등록';$('btnCancel').style.display='none';$('formTitle').textContent='업무 등록';
+  updLabel();
+}
+function updLabel(){const v=$('fDate').value;$('fLabel').textContent=v?'→ '+label(iso(monday(parse(v)))):''}
+// ---- 월요일만 선택 가능한 달력
+let calY,calM;
+function drawCal(){
+  const sel=$('fDate').value,first=new Date(calY,calM,1),offset=first.getDay(),days=new Date(calY,calM+1,0).getDate();
+  let h=`<div class="calhd"><button type="button" data-n="-1">◀</button><span>${calY}년 ${calM+1}월</span><button type="button" data-n="1">▶</button></div><div class="calg">`
+    +['일','월','화','수','목','금','토'].map(d=>`<b>${d}</b>`).join('');
+  for(let i=0;i<offset;i++)h+='<span></span>';
+  for(let d=1;d<=days;d++){
+    const dt=new Date(calY,calM,d),s=iso(dt);
+    h+=dt.getDay()===1?`<button type="button" data-d="${s}" class="${s===sel?'sel':''}">${d}</button>`:`<span>${d}</span>`;
+  }
+  $('cal').innerHTML=h+'</div>';
+}
+$('fDate').onclick=()=>{
+  if(!$('cal').hidden){$('cal').hidden=true;return}
+  const b=$('fDate').value?parse($('fDate').value):new Date();calY=b.getFullYear();calM=b.getMonth();
+  drawCal();$('cal').hidden=false;
+};
+$('cal').onclick=e=>{
+  e.stopPropagation(); // 다시 그리면서 target이 사라져 달력이 닫히는 문제 방지
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.n){calM+=+t.dataset.n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}drawCal();return}
+  if(t.dataset.d){$('fDate').value=t.dataset.d;updLabel();$('cal').hidden=true}
+};
+document.addEventListener('click',e=>{if(!e.target.closest('.calwrap'))$('cal').hidden=true});
+// 작성자는 입력/변경 즉시 브라우저에 기억 (수정 모드 제외)
+$('fAuthor').addEventListener('input',()=>{if(!editId)localStorage.setItem(AUTHOR_KEY,$('fAuthor').value.trim())});
+$('fCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+
+$('btnSave').onclick=async()=>{
+  const v=$('fDate').value,author=$('fAuthor').value.trim(),biz=$('fBiz').value.trim(),main=$('fMain').value.trim();
+  if(!v)return alert('기준 날짜를 입력하세요.');
+  if(!author)return alert('작성자를 입력하세요.');
+  if(!biz&&!main)return alert('업무 또는 주요 내용을 입력하세요.');
+  const rec={week:iso(monday(parse(v))),author,cat:$('fCat').value,biz,main,note:$('fNote').value.trim()};
+  if(CLOUD){
+    $('btnSave').disabled=true;
+    const {error}=await(editId?sb.from('reports').update(rec).eq('id',editId):sb.from('reports').insert(rec));
+    $('btnSave').disabled=false;
+    if(error)return alert('저장 실패: '+error.message);
+    $('qWeek').dataset.want=rec.week;
+    resetForm(true);await fetchCloud();return;
+  }
+  if(editId){const i=data.findIndex(x=>x.id===editId);data[i]={...data[i],...rec}}
+  else data.push({id:uid(),...rec});
+  save();
+  $('qWeek').dataset.want=rec.week;
+  resetForm(true);refresh();
+};
+$('btnCancel').onclick=()=>{resetForm(false);render()};
+
+// ---- filters
+function refresh(){
+  const weeks=[...new Set(data.map(x=>x.week))].sort().reverse();
+  const curW=$('qWeek').dataset.want||$('qWeek').value||iso(monday(new Date()));
+  $('qWeek').innerHTML='<option value="">전체</option>'+weeks.map(w=>`<option value="${w}">${label(w)} (${w.slice(0,4)})</option>`).join('');
+  $('qWeek').value=weeks.includes(curW)?curW:(curW===''?'':(weeks[0]||''));
+  $('qWeek').dataset.want='';
+  const authors=[...new Set(data.map(x=>x.author))].sort();
+  const curA=$('qAuthor').value;
+  $('qAuthor').innerHTML='<option value="">전체</option>'+authors.map(a=>`<option>${esc(a)}</option>`).join('');
+  $('qAuthor').value=authors.includes(curA)?curA:'';
+  $('authorList').innerHTML=authors.map(a=>`<option value="${esc(a)}">`).join('');
+  render();
+}
+$('qCat').innerHTML='<option value="">전체</option>'+CATS.map(c=>`<option>${c}</option>`).join('');
+$('qWeek').onchange=$('qCat').onchange=$('qAuthor').onchange=()=>{render()};
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function filtered(){
+  const w=$('qWeek').value,a=$('qAuthor').value,c=$('qCat').value;
+  return data.filter(x=>(!w||x.week===w)&&(!a||x.author===a)&&(!c||x.cat===c))
+    .sort((p,q)=>q.week.localeCompare(p.week)||CATS.indexOf(p.cat)-CATS.indexOf(q.cat));
+}
+function render(){
+  const w=$('qWeek').value,a=$('qAuthor').value,rows=filtered();
+  $('tblTitle').textContent=`▣ CSV팀 주요 업무 현황 (${w?label(w):'전체 기간'})${$('qCat').value?' - '+$('qCat').value:''}${a?' - '+a:''}`;
+  $('cnt').textContent=`총 ${rows.length}건`;
+  if(!rows.length){$('tbody').innerHTML='<tr><td class="empty" colspan="6">조회된 업무가 없습니다.</td></tr>';return}
+  let html='';
+  rows.forEach((r,i)=>{
+    const prev=rows[i-1];
+    const first=!prev||prev.cat!==r.cat||prev.week!==r.week;
+    let span=1;if(first){while(rows[i+span]&&rows[i+span].cat===r.cat&&rows[i+span].week===r.week)span++}
+    html+=`<tr class="${r.id===editId?'editing':''}">`
+      +(first?`<td class="cat" rowspan="${span}">${esc(r.cat).replace('스포츠문화마케팅','스포츠문화<br>마케팅')}${w?'':`<div class="cnt">${label(r.week)}</div>`}</td>`:'')
+      +`<td class="biz"><div class="mcat">${esc(r.cat)} · ${label(r.week)}</div>${esc(r.biz)}</td><td data-l="주요 내용">${esc(r.main)}</td><td class="nb" data-l="비고">${esc(r.note)}</td><td class="who" data-l="작성자">${esc(r.author)}</td>`
+      +`<td class="ctl"><button class="sm sec" onclick="edit('${r.id}')">수정</button> <button class="sm del" onclick="del('${r.id}')">삭제</button></td></tr>`;
+  });
+  $('tbody').innerHTML=html;
+}
+function edit(id){
+  const r=data.find(x=>x.id===id);if(!r)return;
+  editId=id;$('fDate').value=r.week;$('fAuthor').value=r.author;$('fCat').value=r.cat;
+  $('fBiz').value=r.biz;$('fMain').value=r.main;$('fNote').value=r.note;
+  $('btnSave').textContent='수정 저장';$('btnCancel').style.display='';$('formTitle').textContent='업무 수정';
+  updLabel();render();window.scrollTo({top:0,behavior:'smooth'});
+}
+async function del(id){
+  if(!confirm('이 업무를 삭제하시겠습니까?'))return;
+  if(CLOUD){
+    const {error}=await sb.from('reports').delete().eq('id',id);
+    if(error)return alert('삭제 실패: '+error.message);
+    return fetchCloud();
+  }
+  data=data.filter(x=>x.id!==id);if(editId===id)resetForm(true);
+  save();refresh();
+}
+
+// ---- CSV
+$('btnCsv').onclick=()=>{
+  const rows=filtered();
+  if(!rows.length)return alert('다운로드할 내역이 없습니다.');
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const lines=[['기준 주차','구분','업무','주요 내용','비고','작성자'].map(q).join(',')];
+  rows.forEach(r=>lines.push([label(r.week),r.cat,r.biz,r.main,r.note,r.author].map(q).join(',')));
+  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const w=$('qWeek').value;
+  const name=`주간업무현황_${w?w.replace(/-/g,''):'전체'}${$('qAuthor').value?'_'+$('qAuthor').value:''}.csv`;
+  const url=URL.createObjectURL(blob),el=document.createElement('a');
+  el.href=url;el.download=name;document.body.appendChild(el);el.click();el.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+// ---- 클라우드 동기화
+function setStatus(t,ok){const s=$('status');s.textContent=t;s.style.color=ok?'#9fe2b4':'#ffd98a'}
+async function fetchCloud(){
+  const {data:rows,error}=await sb.from('reports').select('*').order('created_at',{ascending:true});
+  if(error){setStatus('⚠ 불러오기 실패: '+error.message);return}
+  data=rows;
+  if(editId&&!data.some(x=>x.id===editId))resetForm(true);
+  refresh();
+  $('cloudBanner').hidden=data.length>0;
+}
+async function uploadRows(rows){
+  const {error}=await sb.from('reports').insert(rows.map(({id,...r})=>r));
+  if(error)return alert('업로드 실패: '+error.message);
+  await fetchCloud();
+}
+$('btnUpSample').onclick=()=>uploadRows(sample().concat(sample2()));
+$('btnUpLocal').onclick=()=>{
+  let d=[];try{d=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+  if(!d.length)return alert('이 브라우저에 저장된 데이터가 없습니다.');
+  uploadRows(d);
+};
+function cloudInit(){
+  setStatus('☁ 연결 중…');
+  $('qWeek').dataset.want=iso(monday(new Date()));
+  fetchCloud().then(()=>{
+    sb.channel('reports-live')
+      .on('postgres_changes',{event:'*',schema:'public',table:'reports'},()=>fetchCloud())
+      .subscribe(st=>{
+        if(st==='SUBSCRIBED')setStatus('☁ 실시간 연결됨',true);
+        else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')setStatus('⚠ 실시간 연결 끊김 - 새로고침');
+      });
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchCloud()});
+}
+
+resetForm(false);
+$('qWeek').dataset.want=iso(monday(new Date()));
+refresh();
+if(CLOUD)cloudInit();
+else setStatus(window.supabase||!SUPABASE_URL?'💾 이 브라우저에만 저장 중 (클라우드 미설정)':'⚠ 클라우드 라이브러리 로드 실패 - 인터넷 확인');
+</script>
+</body>
+</html>
