@@ -56,9 +56,17 @@ td.who{text-align:center;vertical-align:middle;color:var(--mut);font-size:12px;w
 tr.editing td{background:#fff9e0}
 .cnt{font-size:12px;color:var(--mut)}
 .mcat{display:none}
+.tabs{display:none}
 @media(max-width:800px){.grid{grid-template-columns:1fr 1fr}.grid>*{grid-column:auto !important}.grid .full,.grid .span2,.grid>div:has(#fMain){grid-column:1/-1 !important}}
 /* ---- 모바일: 1열 폼 + 카드형 목록 ---- */
-@media(max-width:700px){
+@media(max-width:768px){
+  .tabs{display:flex;gap:8px;position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px}
+  .tabs button{flex:1;min-height:52px;font-size:16px;font-weight:700;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:10px}
+  .tabs button.on{background:var(--navy);color:#fff}
+  body[data-tab=form] .viewsec{display:none}
+  body[data-tab=view] .formsec{display:none}
+  button{min-height:44px}
+  td.ctl button,.calhd button{min-height:44px}
   header{padding:12px 14px}header h1{font-size:16px}header span{font-size:11px}
   main{margin:12px auto;padding:0 10px}
   .card{padding:12px}
@@ -74,17 +82,18 @@ tr.editing td{background:#fff9e0}
   .title{font-size:15px}
   table,tbody{display:block;width:100%}
   thead{display:none}
-  tr{display:block;border:1px solid var(--line);border-radius:8px;margin-bottom:10px;overflow:hidden;background:#fff}
-  td{display:block;border:0;border-bottom:1px solid #edf0f5;padding:9px 12px}
+  tr{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden;background:#fff;box-shadow:0 1px 4px #1f3a5f14}
+  td{display:block;border:0;border-bottom:1px solid #edf0f5;padding:12px 14px;line-height:1.7;font-size:15px}
   td.cat{display:none}
-  td.biz{background:#eef2f8;color:var(--navy);text-align:left;font-size:15px;border-bottom:1px solid var(--line)}
-  .mcat{display:block;font-size:11px;font-weight:600;color:var(--mut);margin-bottom:2px}
+  td.biz{background:#eef2f8;color:var(--navy);text-align:left;font-size:17px;font-weight:700;border-bottom:1px solid var(--line)}
+  .mcat{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#4a6a99;border-radius:999px;padding:2px 10px;margin-bottom:6px}
   td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:700;color:var(--mut);margin-bottom:3px}
   td.nb:empty,td.who:empty{display:none}
   td.nb{background:#fafbfd}
-  td.who{text-align:left;font-size:12px}
+  td.who{order:-1;background:var(--navy);color:#fff;text-align:left;font-size:19px;font-weight:700;padding:14px;border-bottom:0}
+  td.who::before{display:none}
   td.ctl{display:flex;gap:8px;border-bottom:0;background:#fafbfd}
-  td.ctl button{flex:1;width:auto;margin:0;padding:9px 0;font-size:13px}
+  td.ctl button{flex:1;width:auto;margin:0;padding:12px 0;font-size:15px}
   td.empty{border:0}
 }
 </style>
@@ -92,7 +101,8 @@ tr.editing td{background:#fff9e0}
 <body>
 <header><h1>▣ CSV팀 주간 업무 현황</h1><span id="status"></span></header>
 <main>
-<section class="card">
+<nav class="tabs"><button type="button" data-t="form" class="on">✏️ 업무 등록</button><button type="button" data-t="view">📊 취합 현황</button></nav>
+<section class="card formsec">
   <h2 id="formTitle">업무 등록</h2>
   <div class="grid">
     <div><label>기준 날짜 (월요일만 선택)</label>
@@ -108,12 +118,12 @@ tr.editing td{background:#fff9e0}
   <div class="actions"><button id="btnSave">등록</button><button class="sec" id="btnCancel" style="display:none">수정 취소</button></div>
 </section>
 
-<section class="card" id="cloudBanner" hidden style="border-color:#e0b64a;background:#fffaf0">
+<section class="card viewsec" id="cloudBanner" hidden style="border-color:#e0b64a;background:#fffaf0">
   <b>클라우드 DB가 비어 있습니다.</b> 처음 한 번만 데이터를 올려 주세요.
   <div class="actions"><button class="sec" id="btnUpLocal">이 브라우저의 기존 데이터 올리기</button><button class="sec" id="btnUpSample">샘플 데이터 올리기</button></div>
 </section>
 
-<section class="card">
+<section class="card viewsec">
   <div class="bar">
     <div><label>기준 날짜(주차)</label><select id="qWeek"></select></div>
     <div><label>구분</label><select id="qCat"></select></div>
@@ -123,7 +133,7 @@ tr.editing td{background:#fff9e0}
   </div>
 </section>
 
-<section class="card">
+<section class="card viewsec">
   <div class="title" id="tblTitle"></div>
   <div class="cnt" id="cnt" style="margin-bottom:6px"></div>
   <table>
@@ -419,15 +429,15 @@ $('btnSave').onclick=async()=>{
     $('btnSave').disabled=false;
     if(error)return alert('저장 실패: '+error.message);
     $('qWeek').dataset.want=rec.week;
-    resetForm(true);await fetchCloud();return;
+    resetForm(true);goView();await fetchCloud();return;
   }
   if(editId){const i=data.findIndex(x=>x.id===editId);data[i]={...data[i],...rec}}
   else data.push({id:uid(),...rec});
   save();
   $('qWeek').dataset.want=rec.week;
-  resetForm(true);refresh();
+  resetForm(true);goView();refresh();
 };
-$('btnCancel').onclick=()=>{resetForm(false);render()};
+$('btnCancel').onclick=()=>{resetForm(false);render();if(isMobile())setTab('view')};
 
 // ---- filters
 function refresh(){
@@ -474,7 +484,7 @@ function edit(id){
   editId=id;$('fDate').value=r.week;$('fAuthor').value=r.author;$('fCat').value=r.cat;
   $('fBiz').value=r.biz;$('fMain').value=r.main;$('fNote').value=r.note;
   $('btnSave').textContent='수정 저장';$('btnCancel').style.display='';$('formTitle').textContent='업무 수정';
-  updLabel();render();window.scrollTo({top:0,behavior:'smooth'});
+  updLabel();render();if(isMobile())setTab('form');else window.scrollTo({top:0,behavior:'smooth'});
 }
 async function del(id){
   if(!confirm('이 업무를 삭제하시겠습니까?'))return;
@@ -501,6 +511,13 @@ $('btnCsv').onclick=()=>{
   el.href=url;el.download=name;document.body.appendChild(el);el.click();el.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+// ---- 모바일 탭 (768px 이하)
+const isMobile=()=>matchMedia('(max-width:768px)').matches;
+function setTab(t){document.body.dataset.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));window.scrollTo(0,0)}
+function goView(){if(isMobile()){$('qAuthor').value='';$('qCat').value='';setTab('view')}}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+document.body.dataset.tab='form';
 
 // ---- 클라우드 동기화
 function setStatus(t,ok){const s=$('status');s.textContent=t;s.style.color=ok?'#9fe2b4':'#ffd98a'}
