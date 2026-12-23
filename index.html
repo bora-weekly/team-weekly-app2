@@ -55,13 +55,25 @@ td.who{text-align:center;vertical-align:middle;color:var(--mut);font-size:12px;w
 .empty{text-align:center;color:var(--mut);padding:36px}
 tr.editing td{background:#fff9e0}
 .cnt{font-size:12px;color:var(--mut)}
+#gate{position:fixed;inset:0;z-index:999;background:var(--navy);display:flex;align-items:center;justify-content:center;padding:20px}
+#gate[hidden]{display:none}
+#gate form{background:#fff;border-radius:12px;padding:28px 24px;width:100%;max-width:340px;text-align:center}
+#gate h2{margin:0 0 6px;color:var(--navy);font-size:18px}
+#gate p{margin:0 0 16px;color:var(--mut);font-size:13px}
+#gate input{font-size:16px;text-align:center;margin-bottom:10px}
+#gate button{width:100%;padding:12px}
+#gateErr{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
 .mhead,.mmain{display:none}
-.tabs{display:none}
+.tabs{display:flex;gap:8px;position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px}
+.tabs button{min-width:200px;padding:12px 0;font-size:15px;font-weight:700;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:10px}
+.tabs button.on{background:var(--navy);color:#fff}
+body[data-tab=form] .viewsec{display:none}
+body[data-tab=view] .formsec{display:none}
 @media(max-width:800px){.grid{grid-template-columns:1fr 1fr}.grid>*{grid-column:auto !important}.grid .full,.grid .span2,.grid>div:has(#fMain){grid-column:1/-1 !important}}
 /* ---- 모바일: 1열 폼 + 카드형 목록 ---- */
 @media(max-width:768px){
   .tabs{display:flex;gap:8px;position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px}
-  .tabs button{flex:1;min-height:52px;font-size:16px;font-weight:700;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:10px}
+  .tabs button{flex:1;min-width:0;min-height:52px;font-size:16px;font-weight:700;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:10px}
   .tabs button.on{background:var(--navy);color:#fff}
   body[data-tab=form] .viewsec{display:none}
   body[data-tab=view] .formsec{display:none}
@@ -107,7 +119,16 @@ tr.editing td{background:#fff9e0}
 </style>
 </head>
 <body>
-<header><h1>▣ CSV팀 주간 업무 현황</h1><span id="status"></span></header>
+<header><h1>▣ CSV팀 주간 업무 현황</h1><span><span id="status"></span> <a id="lock" href="#" title="잠그기(로그아웃)" style="color:#fff;text-decoration:none;margin-left:8px">🔒</a></span></header>
+<div id="gate" hidden>
+  <form id="gateForm">
+    <h2>CSV팀 주간 업무 현황</h2>
+    <p>팀 비밀번호를 입력하세요</p>
+    <input type="password" id="gatePw" autocomplete="current-password" placeholder="비밀번호" autofocus>
+    <button type="submit">입장</button>
+    <div id="gateErr"></div>
+  </form>
+</div>
 <main>
 <nav class="tabs"><button type="button" data-t="form" class="on">✏️ 업무 등록</button><button type="button" data-t="view">📊 취합 현황</button></nav>
 <section class="card formsec">
@@ -445,7 +466,7 @@ $('btnSave').onclick=async()=>{
   $('qWeek').dataset.want=rec.week;
   resetForm(true);goView();refresh();
 };
-$('btnCancel').onclick=()=>{resetForm(false);render();if(isMobile())setTab('view')};
+$('btnCancel').onclick=()=>{resetForm(false);render();if(hasTabs())setTab('view')};
 
 // ---- filters
 function refresh(){
@@ -507,7 +528,7 @@ function edit(id){
   editId=id;$('fDate').value=r.week;$('fAuthor').value=r.author;$('fCat').value=r.cat;
   $('fBiz').value=r.biz;$('fMain').value=r.main;$('fNote').value=r.note;
   $('btnSave').textContent='수정 저장';$('btnCancel').style.display='';$('formTitle').textContent='업무 수정';
-  updLabel();render();if(isMobile())setTab('form');else window.scrollTo({top:0,behavior:'smooth'});
+  updLabel();render();if(hasTabs())setTab('form');else window.scrollTo({top:0,behavior:'smooth'});
 }
 async function del(id){
   if(!confirm('이 업무를 삭제하시겠습니까?'))return;
@@ -536,11 +557,11 @@ $('btnCsv').onclick=()=>{
 };
 
 // ---- 모바일 탭 (768px 이하)
-const isMobile=()=>matchMedia('(max-width:768px)').matches;
+const hasTabs=()=>true; // 탭은 PC/모바일 공통
 function setTab(t){document.body.dataset.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));window.scrollTo(0,0)}
-function goView(){if(isMobile()){$('qAuthor').value='';$('qCat').value='';setTab('view')}}
+function goView(){if(hasTabs()){$('qAuthor').value='';$('qCat').value='';setTab('view')}}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
-document.body.dataset.tab='form';
+setTab(matchMedia('(max-width:768px)').matches?'form':'view'); // 모바일은 등록 탭, PC는 취합 현황 탭으로 시작
 
 // ---- 클라우드 동기화
 function setStatus(t,ok){const s=$('status');s.textContent=t;s.style.color=ok?'#9fe2b4':'#ffd98a'}
@@ -580,8 +601,28 @@ function cloudInit(){
 resetForm(false);
 $('qWeek').dataset.want=iso(monday(new Date()));
 refresh();
-if(CLOUD)cloudInit();
-else setStatus(window.supabase||!SUPABASE_URL?'💾 이 브라우저에만 저장 중 (클라우드 미설정)':'⚠ 클라우드 라이브러리 로드 실패 - 인터넷 확인');
+// ---- 팀 비밀번호 (SHA-256 해시만 코드에 저장). 빈 문자열이면 비밀번호 없이 열림
+// 비밀번호 변경: 새 비밀번호의 SHA-256(hex)를 아래 값에 넣으세요.
+const PW_HASH='82a815fdaf32be9c68cd93823d315d8f44e7902ff3250f53229e425edb7dd292';
+const PW_KEY='weeklyReport.pw';
+async function sha256(s){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function startApp(){
+  $('gate').hidden=true;
+  if(CLOUD)cloudInit();
+  else setStatus(window.supabase||!SUPABASE_URL?'💾 이 브라우저에만 저장 중 (클라우드 미설정)':'⚠ 클라우드 라이브러리 로드 실패 - 인터넷 확인');
+}
+$('gateForm').onsubmit=async e=>{
+  e.preventDefault();
+  if(!(window.crypto&&crypto.subtle)){$('gateErr').textContent='이 브라우저/주소(https 필요)에서는 비밀번호 확인을 할 수 없습니다.';return}
+  if(await sha256($('gatePw').value)===PW_HASH){localStorage.setItem(PW_KEY,PW_HASH);$('gatePw').value='';startApp()}
+  else{$('gateErr').textContent='비밀번호가 맞지 않습니다.';$('gatePw').select()}
+};
+$('lock').onclick=e=>{e.preventDefault();localStorage.removeItem(PW_KEY);location.reload()};
+if(!PW_HASH||localStorage.getItem(PW_KEY)===PW_HASH)startApp();
+else{$('gate').hidden=false;$('gatePw').focus()}
 </script>
 </body>
 </html>
